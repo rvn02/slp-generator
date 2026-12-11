@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "slp-generator"
+version = "0.1.0"
+description = "Generate BDEW standard load profiles (2025 edition) for German electricity customers."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "polars>=1.0",
+    "numpy",
+    "holidays",
+    "fastexcel",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "build", "xlsxwriter"]
+
+[tool.hatch.build.targets.wheel]
+artifacts = ["src/slp_generator/data/*.xlsx"]
