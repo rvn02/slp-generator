@@ -3,7 +3,7 @@
 This module implements :class:`SlpGenerator`, the main entry point of the
 package. It combines the static quarter-hourly values of the BDEW profile
 table with a German holiday calendar and the BDEW dynamisation function to
-produce 15-minute load time series.
+produce 15-minute load profile time series.
 """
 
 import calendar
@@ -91,19 +91,21 @@ class SlpGenerator:
             * ``day_type``: Day type code of the day (``"wt"``, ``"sa"`` or
               ``"ft"``; see
               :class:`~slp_generator.constants.DayType`).
-            * ``normalized_static_load``: Static table value in kWh per
+            * ``normalized_static_energy``: Static table value in kWh per
               15-minute interval, normalised to 1,000,000 kWh/a.
             * ``day_of_year``: Ordinal day of the year (1-366).
             * ``dynamic_factor``: BDEW dynamisation factor (only present
               for ``H25``, ``P25`` and ``S25``).
-            * ``normalized_load``: Load after dynamisation in kWh per
+            * ``normalized_energy``: Energy after dynamisation in kWh per
               15-minute interval, normalised to 1,000,000 kWh/a.
-            * ``load``: Load in kWh per 15-minute interval, scaled to
-              ``annual_energy_consumption``.
+            * ``energy``: Energy in kWh consumed in the 15-minute interval
+              ending at ``time``, scaled to ``annual_energy_consumption``.
+            * ``power``: Average power in kW over the 15-minute interval
+              (``energy / 0.25 h``).
 
-            Summing ``load`` over a full year therefore yields approximately
-            ``annual_energy_consumption`` (deviations below 0.5 % stem from
-            the rounding of the published table values).
+            Summing ``energy`` over a full year therefore yields
+            approximately ``annual_energy_consumption`` (deviations below
+            0.5 % stem from the rounding of the published table values).
 
         Raises:
             ValueError: If ``end`` is not after ``start``.
@@ -150,16 +152,19 @@ class SlpGenerator:
             df = self._apply_dynamisation_function(df)
         else:
             df = df.with_columns(
-                pl.col("normalized_static_load").alias("normalized_load")
+                pl.col("normalized_static_energy").alias("normalized_energy")
             )
 
         # denormalize
         df = df.with_columns(
             (
-                pl.col("normalized_load")
-                * self._calculate_load_factor(annual_energy_consumption)
-            ).alias("load")
+                pl.col("normalized_energy")
+                * self._scaling_factor(annual_energy_consumption)
+            ).alias("energy")
         )
+
+        # average power over the 15-minute interval
+        df = df.with_columns((pl.col("energy") / 0.25).alias("power"))
 
         df = df.sort("time")
 
@@ -178,7 +183,7 @@ class SlpGenerator:
         Returns:
             A DataFrame with the quarter-hourly rows of all days, with the
             columns ``time`` (full timestamp), ``month``, ``day_type`` and
-            ``normalized_static_load``.
+            ``normalized_static_energy``.
         """
         df = None
 
@@ -198,7 +203,7 @@ class SlpGenerator:
         return df
 
     def _apply_dynamisation_function(self, df: pl.DataFrame) -> pl.DataFrame:
-        """Applies the BDEW dynamisation polynomial to ``normalized_static_load``.
+        """Applies the BDEW dynamisation polynomial to ``normalized_static_energy``.
 
         The fourth-order polynomial is evaluated at the ordinal day of the
         year ``d``::
@@ -209,8 +214,8 @@ class SlpGenerator:
         It models the seasonal variation of household consumption as defined
         in the BDEW methodology for standard load profiles (see
         https://www.bdew.de/energie/standardlastprofile-strom/). The factor is
-        stored in the ``dynamic_factor`` column, the dynamised load in the
-        ``normalized_load`` column.
+        stored in the ``dynamic_factor`` column, the dynamised energy in the
+        ``normalized_energy`` column.
         """
         df_tmp = df.with_columns(pl.col('day_of_year').cast(pl.Float64))
         df = df_tmp.with_columns(
@@ -223,13 +228,13 @@ class SlpGenerator:
             ).alias("dynamic_factor")
         )
         df = df.with_columns(
-            (pl.col("normalized_static_load") * pl.col("dynamic_factor")).alias(
-                "normalized_load"
+            (pl.col("normalized_static_energy") * pl.col("dynamic_factor")).alias(
+                "normalized_energy"
             )
         )
         return df
 
-    def _calculate_load_factor(self, annual_energy_consumption: float) -> float:
+    def _scaling_factor(self, annual_energy_consumption: float) -> float:
         """Returns the scaling factor from the table's 1,000,000 kWh/a normalisation.
 
         Args:

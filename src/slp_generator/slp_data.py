@@ -13,7 +13,7 @@ from .constants import DayType, Profile
 class SlpData:
     """Provides access to the static quarter-hourly values of the BDEW table.
 
-    The BDEW profile table contains, per profile, the quarter-hourly load
+    The BDEW profile table contains, per profile, the quarter-hourly energy
     values for every combination of month and day type, normalised to an
     annual energy consumption of 1,000,000 kWh. The table is parsed once at
     construction; individual days are retrieved with :meth:`get_day`.
@@ -78,10 +78,10 @@ class SlpData:
                     .with_columns(
                         pl.col('variable').str.split('_').list.get(0).alias('month'),
                         pl.col('variable').str.split('_').list.get(1).alias('day_type'),
-                        pl.col('value').alias('normalized_static_load'),
+                        pl.col('value').alias('normalized_static_energy'),
                     )
                     .with_columns(pl.col('month').str.to_integer())
-                    .select('time', 'month', 'day_type', 'normalized_static_load')
+                    .select('time', 'month', 'day_type', 'normalized_static_energy')
                 )
             
             self._data[profile] = df
@@ -103,7 +103,7 @@ class SlpData:
 
         Returns:
             A DataFrame with the columns ``time`` (end of the 15-minute
-            interval) and ``normalized_static_load`` (energy in kWh per
+            interval) and ``normalized_static_energy`` (energy in kWh per
             15-minute interval, normalised to 1,000,000 kWh/a).
         """
         df = self._data[profile.value]

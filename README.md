@@ -64,13 +64,14 @@ print(df)
 | `time` | Timestamp of the end of the 15-minute interval. |
 | `month` | Calendar month of the day (1–12). |
 | `day_type` | Day type code of the day: `wt` (working day), `sa` (Saturday), `ft` (Sunday/holiday), see `DayType`. |
-| `normalized_static_load` | Static table value in kWh per 15-minute interval, normalised to 1,000,000 kWh/a. |
+| `normalized_static_energy` | Static table value in kWh per 15-minute interval, normalised to 1,000,000 kWh/a. |
 | `day_of_year` | Ordinal day of the year (1–366). |
 | `dynamic_factor` | BDEW dynamisation factor; only present for `H25`, `P25` and `S25`. |
-| `normalized_load` | Load after dynamisation in kWh per 15-minute interval, normalised to 1,000,000 kWh/a. |
-| `load` | Load in kWh per 15-minute interval, scaled to `annual_energy_consumption`. |
+| `normalized_energy` | Energy after dynamisation in kWh per 15-minute interval, normalised to 1,000,000 kWh/a. |
+| `energy` | Energy in kWh consumed in the 15-minute interval ending at `time`, scaled to `annual_energy_consumption`. |
+| `power` | Average power in kW over the 15-minute interval (`energy / 0.25 h`). |
 
-All load values are energies per 15-minute interval in kWh; divide by 0.25 h to obtain the average power in kW over the interval. Summing `load` over a full year yields approximately `annual_energy_consumption` (deviations below 0.5 % stem from the rounding of the published table values).
+The `energy` column holds the energy consumed in the 15 minutes ending at `time`, in kWh; `power` is the average power over that interval in kW. Summing `energy` over a full year yields approximately `annual_energy_consumption` (deviations below 0.5 % stem from the rounding of the published table values).
 
 ## Methodology
 

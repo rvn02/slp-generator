@@ -18,15 +18,16 @@ def test_full_year_sums_to_annual_consumption(gen):
         df = gen.get(*FULL_YEAR, profile, State.GLOBAL, 1e6)
         assert df.height == 35_040
         # Deviations stem from the rounding of the published table values
-        assert df["load"].sum() == pytest.approx(1e6, rel=0.01)
-        assert df["load"].min() > 0
+        assert df["energy"].sum() == pytest.approx(1e6, rel=0.01)
+        assert df["energy"].min() > 0
+        assert (df["power"] == df["energy"] / 0.25).all()
 
 
 def test_scaling_is_linear(gen):
     june = (datetime.datetime(2025, 6, 1), datetime.datetime(2025, 6, 30, 23, 45))
     small = gen.get(*june, Profile.H25, State.BY, 1000.0)
     large = gen.get(*june, Profile.H25, State.BY, 2000.0)
-    assert (small["load"] * 2).round(9).equals(large["load"].round(9))
+    assert (small["energy"] * 2).round(9).equals(large["energy"].round(9))
 
 
 def test_dynamisation_applies_only_to_household_profiles(gen):
@@ -52,6 +53,6 @@ def test_dynamic_factor_matches_bdew_formula(gen):
         -3.92e-10 * d**4 + 3.2e-7 * d**3 - 7.02e-5 * d**2 + 2.1e-3 * d + 1.24
     )
     assert df["dynamic_factor"][0] == pytest.approx(expected)
-    assert df["normalized_load"][0] == pytest.approx(
-        df["normalized_static_load"][0] * expected
+    assert df["normalized_energy"][0] == pytest.approx(
+        df["normalized_static_energy"][0] * expected
     )
